@@ -1,0 +1,476 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Resource tracker</title>
+<meta name="claude:search" content="A tabletop RPG resource tracker. Track hit points, spell slots, charges and other limited resources, spend and restore them, and apply short or long rests. A compact character-sheet style list, also useful as a D&D spell slot or HP counter.">
+<link href="https://fonts.googleapis.com/css2?family=Alegreya:wght@500;800&family=Alegreya+Sans:wght@400;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light;--bg:#e9edf0;--card:#fff;--ink:#1d2a38;--mute:#5b6a79;--line:#c5ced6;--accent:#7a2e4d;--on:#fff;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){color-scheme:dark;--bg:#141b23;--card:#1d2733;--ink:#e6ecf2;--mute:#9dadbd;--line:#384757;--accent:#e08aaa;--on:#1d0f16}}
+:root[data-theme="dark"]{color-scheme:dark;--bg:#141b23;--card:#1d2733;--ink:#e6ecf2;--mute:#9dadbd;--line:#384757;--accent:#e08aaa;--on:#1d0f16}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.4 "Alegreya Sans",system-ui,sans-serif}
+main{max-width:34rem;margin:auto;padding:1.25rem 1rem}
+h1{font:800 2rem Alegreya,Georgia,serif;margin:0 0 .75rem}
+h2{font:500 1.2rem Alegreya,Georgia,serif;margin:0}
+button,input,select{font:inherit;color:inherit;background:var(--card);border:1px solid var(--line);border-radius:6px;padding:.45rem .7rem}
+button{cursor:pointer}
+button.main{background:var(--accent);border-color:var(--accent);color:var(--on);font-weight:700}
+:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+.row{display:flex;gap:.5rem;flex-wrap:wrap;align-items:center}
+article{--c:var(--accent);background:var(--card);border-left:5px solid var(--c);border-radius:4px;padding:.75rem;margin:.6rem 0}
+.top{display:flex;gap:.5rem;align-items:center}
+.title{flex:1;min-width:0;overflow-wrap:anywhere}
+.title small{display:block}
+.icon{border:0;background:none;padding:0;width:2.5rem;height:2.5rem;font-size:1.35rem;color:var(--mute);flex:none}
+.grip{cursor:grab;touch-action:none;user-select:none;-webkit-user-select:none}
+article.dragging{opacity:.6;outline:2px dashed var(--c)}
+.actions{margin-top:.75rem}
+article button.main,#add button.main{background:var(--c);border-color:var(--c);color:var(--on-c,var(--on))}
+button.delete{margin-left:auto;background:#b3261e;border-color:#b3261e;color:#fff;font-weight:700}
+article form{margin-top:.6rem;padding-top:.6rem}
+input[type=color]{width:3rem;height:2.4rem;padding:.2rem}
+small{color:var(--mute)}
+.count{font:800 1.8rem Alegreya,Georgia,serif;min-width:5.5rem}
+.pips{display:flex;flex-wrap:wrap;gap:.45rem;margin:.6rem 0}
+.pip{width:2rem;height:2rem;padding:2px;border:0;background:none}
+.pip svg{display:block;width:100%;height:100%;fill:none;stroke:var(--c);stroke-width:2;stroke-linejoin:round}
+.pip.full svg{fill:var(--c)}
+input[type=number]{width:5rem}
+.panel{background:var(--card);border-radius:4px;padding:.75rem;margin-top:.6rem}
+.panel .row{margin-bottom:.5rem}
+hr{border:0;border-top:1px solid var(--line);margin:.75rem 0}
+.scrub{cursor:ns-resize;touch-action:none;height:2.4rem;padding:0 .25rem;font-size:1.5rem;font-weight:700;text-align:center;appearance:textfield;-moz-appearance:textfield}
+.scrub::-webkit-inner-spin-button,.scrub::-webkit-outer-spin-button{-webkit-appearance:none;margin:0}
+.scrub:focus{cursor:text}
+.step{width:2.75rem;height:2.6rem;padding:0;font-size:1.5rem;font-weight:700;line-height:1;color:#fff}
+.step.minus{background:#b3261e;border-color:#b3261e}
+.step.plus{background:#1e7a3c;border-color:#1e7a3c}
+.step.over{background:#b35300;border-color:#b35300}
+textarea{font:inherit;color:inherit;background:var(--card);border:1px solid var(--line);border-radius:6px;padding:.45rem .7rem;width:100%;resize:vertical}
+.desc{margin:.5rem 0;white-space:pre-wrap;overflow-wrap:anywhere;color:var(--mute)}
+#restPanel{background:var(--card);border-radius:4px;padding:.75rem;margin-top:.6rem}
+#restPanel .row{margin-bottom:.5rem}
+form{margin-top:1.25rem;border-top:1px solid var(--line);padding-top:1rem}
+form h2{margin-bottom:.5rem}
+#add{--c:var(--accent);background:var(--card);border-left:5px solid var(--c);border-top:0;border-radius:4px;padding:.75rem;margin:0}
+.fields{display:grid;gap:.6rem;justify-items:start}
+.fields textarea{width:100%}
+.tag{min-width:3rem}
+button.shape{width:2.5rem;height:2.5rem;padding:4px;background:none;border:2px solid transparent}
+button.shape[aria-pressed="true"]{border-color:var(--ink)}
+.shape svg{display:block;width:100%;height:100%;fill:var(--c,var(--accent))}
+#openAdd{margin-top:1rem}
+dialog{position:fixed;margin:0;padding:0;width:min(32rem,calc(100% - 1rem));max-height:85vh;overflow:auto;background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:6px;box-shadow:0 8px 30px #0006}
+dialog::backdrop{background:transparent}
+#handle{display:flex;justify-content:space-between;align-items:center;padding:.6rem .75rem;border-bottom:1px solid var(--line);cursor:move;touch-action:none;user-select:none;-webkit-user-select:none;position:sticky;top:0;background:var(--card);z-index:1}
+#handle span{color:var(--mute)}
+</style>
+</head>
+<body>
+<main>
+<h1>Resource tracker</h1>
+<div class="row">
+  <select id="charSelect" aria-label="Character"></select>
+  <button id="manage" aria-expanded="false">Manage characters</button>
+  <button id="importAll">Import</button>
+  <button id="exportAll">Export</button>
+  <input type="file" id="file" accept=".json,application/json" hidden>
+</div>
+<div id="charPanel" class="panel" hidden>
+  <div class="row"><input id="charName" maxlength="40" aria-label="Character name (edit to rename)"><button id="charDelete">Delete character</button></div>
+  <div class="row"><input id="newName" maxlength="40" placeholder="New character name" aria-label="New character name"><button id="charNew" class="main">Add character</button></div>
+  <div class="row"><button id="exportOne">Export this character</button><button id="addExample">Add Eldritch Knight example</button></div>
+</div>
+<small id="status" role="status"></small>
+<hr>
+<div class="row">
+  <div class="row" id="rests"></div>
+  <button id="editRests" aria-expanded="false">Edit rest types</button>
+  <button id="undo" disabled>Undo</button>
+</div>
+<div id="restPanel" hidden></div>
+<div id="list"></div>
+<button id="openAdd" class="main">Add a resource</button>
+<dialog id="popup" aria-labelledby="popupTitle">
+<div id="handle"><h2 id="popupTitle">Add a resource</h2><span aria-hidden="true">≡ drag</span></div>
+<form id="add"></form>
+</dialog>
+</main>
+<script>
+const KEY='tracker-v1';
+function exampleItems(){return[
+ {name:'Hit points',max:28,cur:28,rest:'long',over:true,desc:'Level 3 with +2 Constitution. Use the orange plus for temporary hit points.'},
+ {name:'1st-level spell slots',max:2,cur:2,rest:'long',shape:'hexagon',desc:'Spend one to cast a 1st-level spell.'},
+ {name:'Second Wind',max:1,cur:1,rest:'short',desc:'Bonus action: regain 1d10 + your fighter level in hit points.'}
+]}
+let items=exampleItems();
+try{const s=JSON.parse(localStorage.getItem(KEY));if(Array.isArray(s))items=s}catch(e){}
+const RKEY='tracker-rests';
+let rests=[{id:'short',name:'Short rest',also:[]},{id:'long',name:'Long rest',also:['short']}];
+try{const s=JSON.parse(localStorage.getItem(RKEY));if(Array.isArray(s))rests=s}catch(e){}
+let past=[],armed=null,open=null;
+const $=s=>document.querySelector(s);
+const el=(tag,props={},...kids)=>{const n=Object.assign(document.createElement(tag),props);n.append(...kids);return n};
+function change(fn){
+  past.push(JSON.stringify({items,rests}));if(past.length>50)past.shift();
+  fn();armed=null;save();render();
+}
+function save(){
+  const c=store.chars.find(x=>x.id===store.current);
+  c.items=items;c.rests=rests;
+  try{localStorage.setItem(SKEY,JSON.stringify(store))}catch(e){$('#status').textContent='This browser is blocking saving. Use Export to keep your work.'}
+}
+const restName=id=>{const t=rests.find(x=>x.id===id);return t?t.name:null};
+function restSelect(value,select=el('select',{name:'rest'})){
+  select.replaceChildren(...rests.map(t=>el('option',{value:t.id,textContent:'Refills on: '+t.name})),el('option',{value:'none',textContent:'Manual only'}));
+  select.value=restName(value)?value:'none';
+  return select;
+}
+function takeRest(id){
+  const done=new Set();
+  const visit=x=>{const t=rests.find(y=>y.id===x);if(t&&!done.has(x)){done.add(x);t.also.forEach(visit)}};
+  visit(id);
+  change(()=>items.forEach(r=>{if(done.has(r.rest))r.cur=r.max}));
+}
+function renderRests(){
+  $('#rests').replaceChildren(...rests.map(t=>el('button',{textContent:t.name,onclick:()=>takeRest(t.id)})));
+  const sel=$('#add').elements.rest;
+  restSelect(sel.value||(rests.at(-1)||{}).id,sel);
+  const rows=rests.map(t=>{
+    const name=el('input',{value:t.name,maxLength:30,onchange:()=>{const n=name.value.trim();if(n)change(()=>t.name=n);else name.value=t.name}});
+    name.setAttribute('aria-label','Rest type name');
+    const also=t.also.map(restName).filter(Boolean);
+    return el('div',{className:'row'},name,el('button',{type:'button',textContent:'Delete',onclick:()=>change(()=>{
+      rests=rests.filter(x=>x.id!==t.id);
+      rests.forEach(x=>x.also=x.also.filter(a=>a!==t.id));
+      items.forEach(r=>{if(r.rest===t.id)r.rest='none'});
+    })}),el('small',{textContent:also.length?'Also refills: '+also.join(', '):''}));
+  });
+  const name=el('input',{placeholder:'New rest type',maxLength:30,required:true});
+  name.setAttribute('aria-label','New rest type name');
+  const boxes=rests.map(t=>el('input',{type:'checkbox',value:t.id}));
+  const form=el('form',{onsubmit:e=>{
+    e.preventDefault();
+    const n=name.value.trim();if(!n)return;
+    change(()=>rests.push({id:'r'+Date.now(),name:n,also:boxes.filter(b=>b.checked).map(b=>b.value)}));
+  }},el('div',{className:'row'},name,el('button',{className:'main',textContent:'Add rest type'})),
+    el('div',{className:'row'},rests.length?'It also refills:':'',...rests.map((t,i)=>el('label',{},boxes[i],' '+t.name))));
+  $('#restPanel').replaceChildren(...rows,form);
+}
+const set=(r,v)=>change(()=>r.cur=Math.max(0,Math.min(Math.max(r.max,r.cur),v)));
+function render(){
+  renderRests();
+  const list=$('#list');list.replaceChildren();
+  if(!items.length)list.append(el('p',{textContent:'No resources yet. Add your first one below.'}));
+  items.forEach((r,i)=>{
+    const grip=el('button',{type:'button',className:'icon grip',textContent:'≡'});
+    grip.dataset.i=i;
+    grip.setAttribute('aria-label','Move '+r.name+' (drag, or use the up and down arrow keys)');
+    grip.onpointerdown=e=>drag(e,card);
+    grip.onkeydown=e=>{
+      const to=i+(e.key==='ArrowUp'?-1:e.key==='ArrowDown'?1:0);
+      if(to===i)return;
+      e.preventDefault();
+      if(to<0||to>=items.length)return;
+      change(()=>items.splice(to,0,...items.splice(i,1)));
+      $('.grip[data-i="'+to+'"]').focus();
+    };
+    const gear=el('button',{type:'button',className:'icon',textContent:'⚙\uFE0E',onclick:()=>{open=open===r?null:r;armed=null;render()}});
+    gear.setAttribute('aria-label','Customize '+r.name);
+    gear.setAttribute('aria-expanded',open===r);
+    const card=el('article',{},el('div',{className:'top'},grip,el('div',{className:'title'},el('h2',{textContent:r.name}),
+      el('small',{textContent:restName(r.rest)?'Refills on: '+restName(r.rest):'Manual only'})),...(open===r?[el('button',{type:'button',className:'icon',textContent:'⧉',title:'Duplicate',ariaLabel:'Duplicate '+r.name,onclick:()=>duplicate(r,i)})]:[]),gear));
+    card.item=r;
+    if(r.color){
+      card.style.setProperty('--c',r.color);
+      const [red,green,blue]=[1,3,5].map(n=>parseInt(r.color.slice(n,n+2),16));
+      card.style.setProperty('--on-c',red*.299+green*.587+blue*.114>150?'#000':'#fff');
+    }
+    if(r.desc&&open!==r)card.append(el('p',{className:'desc',textContent:r.desc}));
+    if(open===r){
+      card.append(settings(r,i));
+    }else if(!isNum(r)){
+      const pips=el('div',{className:'pips'});
+      for(let p=0;p<r.max;p++){
+        const b=el('button',{className:'pip'+(p<r.cur?' full':''),onclick:()=>set(r,p<r.cur?p:p+1)});
+        b.setAttribute('aria-label',r.name+' '+(p+1)+(p<r.cur?', available':', spent'));
+        b.append(shapeIcon(r.shape));
+        pips.append(b);
+      }
+      card.append(pips);
+    }else{
+      const amt=el('input',{type:'number',min:1,value:r.amt??1,className:'scrub',title:'Drag up or down to change, or click to type',oninput:()=>{if(amt.value.length>4)amt.value=amt.value.slice(0,4);r.amt=amt.value;save()}});
+      scrub(amt);amt.setAttribute('aria-label','Amount');
+      const by=sign=>set(r,r.cur+sign*Math.abs(parseInt(amt.value,10)||0));
+      card.append(el('div',{className:'row'},el('span',{className:'count',textContent:r.cur+' / '+r.max}),
+        el('button',{type:'button',className:'step minus',textContent:'−',ariaLabel:'Spend from '+r.name,onclick:()=>by(-1)}),amt,el('button',{type:'button',className:'step plus',textContent:'+',ariaLabel:'Restore to '+r.name,onclick:()=>by(1)}),...(r.over?[el('button',{type:'button',className:'step over',textContent:'+',title:'Add, even above the maximum',ariaLabel:'Add to '+r.name+', even above the maximum',onclick:()=>change(()=>r.cur=Math.min(9999,r.cur+Math.abs(parseInt(amt.value,10)||0)))})]:[])));
+    }
+    list.append(card);
+  });
+  $('#undo').disabled=!past.length;
+}
+function scrub(inp){
+  inp.onpointerdown=e=>{
+    if(e.button||document.activeElement===inp)return;
+    e.preventDefault();
+    const y=e.clientY,start=parseInt(inp.value,10)||1;
+    let moved=false;
+    inp.setPointerCapture(e.pointerId);
+    inp.onpointermove=ev=>{
+      const d=ev.clientY-y;
+      if(!moved&&Math.abs(d)<5)return;
+      moved=true;
+      inp.value=Math.max(1,Math.min(9999,start+Math.round(d/6)));
+      inp.oninput();
+    };
+    inp.onpointerup=inp.onpointercancel=ev=>{
+      inp.onpointermove=inp.onpointerup=inp.onpointercancel=null;
+      if(!moved&&ev.type==='pointerup'){inp.focus();inp.select()}
+    };
+  };
+}
+const isNum=r=>r.max>50||(r.number??r.max>10);
+const SHAPES={diamond:'12,1 23,12 12,23 1,12',hexagon:'12,1 21.5,6.5 21.5,17.5 12,23 2.5,17.5 2.5,6.5',circle:'',square:'3,3 21,3 21,21 3,21',triangle:'12,2 23,21 1,21'};
+function shapeIcon(shape){
+  const ns='http://www.w3.org/2000/svg';
+  const svg=document.createElementNS(ns,'svg');
+  svg.setAttribute('viewBox','0 0 24 24');svg.setAttribute('aria-hidden','true');
+  const circle=shape==='circle';
+  const part=document.createElementNS(ns,circle?'circle':'polygon');
+  if(circle){part.setAttribute('cx',12);part.setAttribute('cy',12);part.setAttribute('r',10.5)}
+  else part.setAttribute('points',SHAPES[shape]||SHAPES.diamond);
+  svg.append(part);return svg;
+}
+function fields(r){
+  const name=el('input',{name:'name',value:r.name||'',required:true,maxLength:40,placeholder:'Name, e.g. Ki points'});
+  const max=el('input',{name:'max',type:'number',min:1,max:9999,value:r.max||'',required:true,placeholder:'Max'});
+  const rest=restSelect(r.rest??(rests.at(-1)||{}).id);
+  const accent=getComputedStyle(document.documentElement).getPropertyValue('--accent').trim();
+  const color=el('input',{type:'color',value:r.color||accent});
+  let picked=false,styled=false,shape=SHAPES[r.shape]===undefined?'diamond':r.shape;
+  color.oninput=()=>{picked=true;tint(color.closest('form'),color.value)};
+  const shapes=Object.keys(SHAPES).map(k=>{
+    const b=el('button',{type:'button',className:'shape',title:k,ariaLabel:'Shape: '+k},shapeIcon(k));
+    b.setAttribute('aria-pressed',k===shape);
+    b.onclick=()=>{shape=k;shapes.forEach(x=>x.setAttribute('aria-pressed',x===b))};
+    return b;
+  });
+  const desc=el('textarea',{rows:3,maxLength:500,value:r.desc||'',placeholder:'Description (optional)'});
+  const num=el('input',{type:'checkbox',checked:!!r.max&&isNum(r)});
+  num.onchange=()=>styled=true;
+  max.oninput=()=>{if(!styled&&r.number===undefined)num.checked=Number(max.value)>10};
+  const over=el('input',{type:'checkbox',checked:!!r.over});
+  name.setAttribute('aria-label','Name');max.setAttribute('aria-label','Maximum');
+  rest.setAttribute('aria-label','Refills on');desc.setAttribute('aria-label','Description');
+  const node=el('div',{className:'fields'},
+    el('div',{className:'row'},name,max,rest),
+    el('label',{className:'row'},el('span',{className:'tag',textContent:'Color'}),color),
+    el('div',{className:'row'},el('span',{className:'tag',textContent:'Shape'}),...shapes),
+    desc,
+    el('label',{},num,' Use a number box instead of shapes (always used above 50)'),
+    el('label',{},over,' Allow going over the maximum (number box only)'));
+  const read=()=>({name:name.value.trim(),max:parseInt(max.value,10),rest:rest.value,desc:desc.value.trim(),shape,over:over.checked,number:styled?num.checked:undefined,color:picked?color.value:undefined});
+  return{node,read};
+}
+function tint(node,color){
+  if(!color){node.style.removeProperty('--c');node.style.removeProperty('--on-c');return}
+  const [red,green,blue]=[1,3,5].map(n=>parseInt(color.slice(n,n+2),16));
+  node.style.setProperty('--c',color);
+  node.style.setProperty('--on-c',red*.299+green*.587+blue*.114>150?'#000':'#fff');
+}
+function duplicate(r,i){
+  const base=r.name.replace(/ \(\d+\)$/,'');
+  let n=2;while(items.some(x=>x.name===base+' ('+n+')'))n++;
+  const copy={...r,name:base+' ('+n+')',cur:r.max};
+  open=copy;
+  change(()=>items.splice(i+1,0,copy));
+}
+let disarm=0;
+function settings(r,i){
+  const f=fields(r);
+  const del=el('button',{type:'button',className:'delete',textContent:armed===r?'Confirm delete':'Delete',onclick:()=>{
+    if(armed===r){open=null;change(()=>items.splice(i,1))}
+    else{
+      armed=r;del.textContent='Confirm delete';
+      clearTimeout(disarm);
+      disarm=setTimeout(()=>{
+        if(armed!==r)return;
+        armed=null;
+        const b=$('button.delete');if(b)b.textContent='Delete';
+      },3000);
+    }
+  }});
+  const cancel=el('button',{type:'button',textContent:'Cancel',onclick:()=>{open=null;armed=null;render()}});
+  const form=el('form',{onsubmit:e=>{
+    e.preventDefault();
+    const v=f.read(),m=v.max;
+    if(!v.name||!(m>0))return;
+    open=null;
+    change(()=>{
+      r.over=v.over;r.shape=v.shape;
+      if(v.number!==undefined)r.number=v.number;
+      r.cur=r.cur===r.max?m:r.over&&isNum({max:m,number:r.number})&&r.cur>r.max?Math.min(9999,m+r.cur-r.max):Math.min(r.cur,m);
+      r.name=v.name;r.max=m;r.rest=v.rest;r.desc=v.desc;
+      if(v.color)r.color=v.color;
+    });
+  }},f.node,el('div',{className:'row actions'},el('button',{className:'main',textContent:'Save'}),cancel,del));
+  tint(form,r.color);
+  return form;
+}
+function drag(e,card){
+  if(e.button)return;
+  e.preventDefault();
+  const list=$('#list');
+  card.classList.add('dragging');
+  const move=ev=>{
+    const next=[...list.children].find(c=>{
+      if(c===card)return false;
+      const b=c.getBoundingClientRect();return ev.clientY<b.top+b.height/2;
+    });
+    list.insertBefore(card,next||null);
+    if(ev.clientY<60)scrollBy(0,-12);else if(ev.clientY>innerHeight-60)scrollBy(0,12);
+  };
+  const end=()=>{
+    removeEventListener('pointermove',move);removeEventListener('pointerup',end);removeEventListener('pointercancel',end);
+    const order=[...list.children].map(c=>c.item);
+    if(order.some((r,i)=>r!==items[i]))change(()=>items=order);else render();
+  };
+  addEventListener('pointermove',move);addEventListener('pointerup',end);addEventListener('pointercancel',end);
+}
+$('#editRests').onclick=e=>{
+  const p=$('#restPanel');p.hidden=!p.hidden;
+  e.target.setAttribute('aria-expanded',!p.hidden);
+};
+$('#undo').onclick=()=>{if(!past.length)return;({items,rests}=JSON.parse(past.pop()));armed=null;open=null;save();render()};
+let adding;
+function buildAdd(){
+  adding=fields({});
+  tint($('#add'));
+  $('#add').replaceChildren(adding.node,el('div',{className:'row actions'},el('button',{className:'main',textContent:'Add resource'}),el('button',{type:'button',textContent:'Cancel',onclick:()=>popup.close()})));
+}
+const popup=$('#popup');
+function place(x,y){
+  popup.style.left=Math.max(80-popup.offsetWidth,Math.min(innerWidth-80,x))+'px';
+  popup.style.top=Math.max(0,Math.min(innerHeight-60,y))+'px';
+}
+$('#openAdd').onclick=()=>{
+  buildAdd();
+  popup.showModal();
+  place((innerWidth-popup.offsetWidth)/2,(innerHeight-popup.offsetHeight)/2);
+};
+let outside=false;
+popup.onpointerdown=e=>outside=e.target===popup;
+popup.onclick=e=>{if(outside&&e.target===popup)popup.close()};
+$('#handle').onpointerdown=e=>{
+  if(e.button)return;
+  e.preventDefault();
+  const handle=$('#handle'),box=popup.getBoundingClientRect(),dx=e.clientX-box.left,dy=e.clientY-box.top;
+  handle.setPointerCapture(e.pointerId);
+  handle.onpointermove=ev=>place(ev.clientX-dx,ev.clientY-dy);
+  handle.onpointerup=handle.onpointercancel=()=>handle.onpointermove=null;
+};
+$('#add').onsubmit=e=>{
+  e.preventDefault();
+  const v=adding.read();
+  if(!v.name||!(v.max>0))return;
+  change(()=>items.push({...v,cur:v.max}));
+  popup.close();
+};
+const SKEY='ttrpg-resource-tracker:characters';
+const newId=()=>'c'+Date.now().toString(36)+Math.random().toString(36).slice(2,6);
+const defaultRests=()=>[{id:'short',name:'Short rest',also:[]},{id:'long',name:'Long rest',also:['short']}];
+let store=null;
+try{const s=JSON.parse(localStorage.getItem(SKEY));if(s&&Array.isArray(s.chars)&&s.chars.length)store=s}catch(e){}
+if(!store){const id=newId();store={current:id,chars:[{id,name:'Eldritch Knight',items,rests}]}}
+const current=()=>store.chars.find(c=>c.id===store.current)||store.chars[0];
+function renderChars(){
+  $('#charSelect').replaceChildren(...store.chars.map(c=>el('option',{value:c.id,textContent:c.name})));
+  $('#charSelect').value=store.current;
+  $('#charName').value=current().name;
+  $('#charDelete').textContent='Delete character';
+  $('#charDelete').disabled=store.chars.length<2;
+}
+let deleting=null;
+function show(id){
+  store.current=id;
+  ({items,rests}=current());
+  past=[];armed=open=deleting=null;
+  save();renderChars();render();
+}
+function addChar(name,items,rests){
+  const c={id:newId(),name,items,rests};
+  store.chars.push(c);show(c.id);
+}
+$('#charSelect').onchange=e=>show(e.target.value);
+$('#manage').onclick=e=>{
+  const p=$('#charPanel');p.hidden=!p.hidden;
+  e.target.setAttribute('aria-expanded',!p.hidden);
+};
+$('#charName').onchange=e=>{const n=e.target.value.trim();if(n){current().name=n;save()}renderChars()};
+$('#charNew').onclick=()=>{const n=$('#newName').value.trim();if(!n){$('#newName').focus();return}$('#newName').value='';addChar(n,[],defaultRests())};
+$('#charDelete').onclick=e=>{
+  if(deleting!==store.current){deleting=store.current;e.target.textContent='Confirm delete';return}
+  store.chars=store.chars.filter(c=>c.id!==deleting);
+  store.current=store.chars[0].id;
+  ({items,rests}=current());
+  show(store.current);
+};
+let downloads=null;
+if(window.claude&&window.claude.use)window.claude.use('downloads').then(d=>downloads=d).catch(()=>{});
+const say=t=>$('#status').textContent=t;
+async function exportChars(chars,label){
+  const data=JSON.stringify({app:'ttrpg-resource-tracker',version:1,characters:chars.map(({name,items,rests})=>({name,items,rests}))},null,2);
+  const filename=(label.replace(/[^\p{L}\p{N}]+/gu,'-').replace(/^-|-$/g,'')||'characters')+'.json';
+  try{
+    if(downloads)await downloads.save({filename,data});
+    else{
+      const a=el('a',{href:URL.createObjectURL(new Blob([data],{type:'application/json'})),download:filename});
+      document.body.append(a);a.click();a.remove();
+      setTimeout(()=>URL.revokeObjectURL(a.href),1000);
+    }
+    say('Exported '+filename);
+  }catch(e){say('The file was not saved. Try exporting again.')}
+}
+function uniqueName(name){
+  const taken=n=>store.chars.some(c=>c.name.toLowerCase()===n.toLowerCase());
+  if(!taken(name))return name;
+  const base=name.replace(/ \(\d+\)$/,'');
+  let n=2;while(taken(base+' ('+n+')'))n++;
+  return base+' ('+n+')';
+}
+function readChar(d){
+  if(!d||!Array.isArray(d.items))throw 0;
+  const rests=Array.isArray(d.rests)?d.rests.map(t=>({id:String(t.id),name:String(t.name),also:Array.isArray(t.also)?t.also.map(String):[]})):defaultRests();
+  const items=d.items.map(r=>{
+    const max=Math.max(1,Math.min(9999,parseInt(r.max,10)||1)),cur=parseInt(r.cur??max,10);
+    return{name:String(r.name||'Resource'),max,cur:Math.max(0,Math.min(r.over&&isNum({max,number:r.number})?9999:max,Number.isNaN(cur)?max:cur)),over:!!r.over,number:typeof r.number==='boolean'?r.number:undefined,shape:String(r.shape||'diamond'),rest:String(r.rest||'none'),desc:String(r.desc||''),color:/^#[0-9a-f]{6}$/i.test(r.color)?r.color:undefined,amt:parseInt(r.amt,10)||1};
+  });
+  return{name:String(d.name||'Imported character'),items,rests};
+}
+$('#exportAll').onclick=()=>exportChars(store.chars,'all-characters');
+$('#exportOne').onclick=()=>exportChars([current()],current().name);
+$('#importAll').onclick=()=>$('#file').click();
+$('#file').onchange=async e=>{
+  const f=e.target.files[0];e.target.value='';
+  if(!f)return;
+  try{
+    const d=JSON.parse(await f.text());
+    const chars=(Array.isArray(d.characters)?d.characters:[d]).map(readChar);
+    if(!chars.length)throw 0;
+    chars.forEach(c=>addChar(uniqueName(c.name),c.items,c.rests));
+    say('Imported '+chars.length+(chars.length===1?' character.':' characters.'));
+  }catch(err){say('That file is not a tracker export. Choose a .json file made with Export.')}
+};
+store.current=current().id;
+({items,rests}=current());
+$('#addExample').onclick=()=>addChar(uniqueName('Eldritch Knight'),exampleItems(),defaultRests());
+buildAdd();
+renderChars();
+render();
+</script>
+</body>
+</html>
